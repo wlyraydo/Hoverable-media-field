@@ -22,7 +22,6 @@
       justify-content: center;
     }
 
-    /* Main container */
     .media-field {
       position: relative;
       width: 100%;
@@ -35,7 +34,6 @@
       cursor: default;
     }
 
-    /* Fixed-size square thumbnails - no width/height animation */
     .media-item {
       position: absolute;
       width: var(--thumb-size);
@@ -49,7 +47,6 @@
         box-shadow 0.2s ease,
         filter 0.2s ease;
       background: rgba(128, 128, 128, 0.1);
-      /* Start hidden - will be positioned by JS */
       opacity: 0;
     }
 
@@ -70,80 +67,6 @@
       filter: brightness(1.12) saturate(1.15);
     }
 
-    /* Lightbox */
-    .lightbox {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.92);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.3s ease, visibility 0.3s ease;
-      z-index: 3000;
-      border-radius: 20px;
-      padding: 20px;
-    }
-
-    .lightbox.active {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .lightbox-content {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transform: scale(0.88);
-      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .lightbox.active .lightbox-content {
-      transform: scale(1);
-    }
-
-    .lightbox-content img,
-    .lightbox-content video {
-      max-width: 95%;
-      max-height: 95%;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      border-radius: 12px;
-      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6);
-    }
-
-    .lightbox-close {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.95);
-      border: none;
-      cursor: pointer;
-      font-size: 32px;
-      color: #333;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.2s ease;
-      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.25);
-      z-index: 10;
-    }
-
-    .lightbox-close:hover {
-      transform: scale(1.1);
-    }
-
-    /* Loading shimmer */
     .media-item.loading {
       background: linear-gradient(90deg,
         rgba(128, 128, 128, 0.08) 25%,
@@ -157,93 +80,97 @@
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
+
+    /* Focus Mode */
+    .focus-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 20px;
+      padding: 20px;
+    }
+
+    .focus-overlay.active {
+      display: flex;
+    }
+
+    .focus-media {
+      max-width: var(--focus-max-size, 85%);
+      max-height: var(--focus-max-size, 85%);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transform: scale(0.88);
+      transition:
+        opacity var(--focus-transition-duration, 0.35s) cubic-bezier(0.34, 1.56, 0.64, 1),
+        transform var(--focus-transition-duration, 0.35s) cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .focus-overlay.active .focus-media {
+      opacity: 1;
+      transform: scale(1);
+    }
   </style>
 </head>
 <body>
   <div class="media-field" id="mediaField">
-    <div class="lightbox" id="lightbox">
-      <div class="lightbox-content" id="lightboxContent">
-        <button class="lightbox-close" id="lightboxClose">×</button>
-      </div>
-    </div>
+    <div class="focus-overlay" id="focusOverlay"></div>
   </div>
 
   <script>
     /*=============================================
       CONFIGURATION - Tunables
-
-      MOTION:
-        CYCLE_DURATION    - Seconds for one full loop cycle
-        ROTATION_SPEED    - Helix spin (rotations per second)
-
-      VISIBILITY:
-        VISIBLE_FRACTION  - What fraction of the loop is visible (0.45 = 45%)
-                            With 27 items, 0.45 shows ~12 items at once
-        FADE_ZONE         - Fraction of path where items fade in/out (0.12 = 12%)
-
-      GEOMETRY:
-        SPIRAL_TURNS      - Number of helix coils (higher = denser)
-        RADIUS            - Horizontal radius (fraction of container width)
-        VERTICAL_FILL     - Vertical extent inside container
-
-      APPEARANCE:
-        THUMB_SIZE        - Fixed square thumbnail size (px)
-        SCALE_MIN/MAX     - Depth scaling range
-        OPACITY_MAX       - Peak opacity (edge fade handles min)
-
-      CONTAINER:
-        ASPECT_RATIO      - Container shape
-        MAX_WIDTH         - Maximum width (px)
     =============================================*/
 
     // Motion
-    const CYCLE_DURATION = 24;          // Seconds for full cycle
-    const ROTATION_SPEED = 0.18;        // Helix rotations per second
+    const CYCLE_DURATION = 24;
+    const ROTATION_SPEED = 0.18;
 
-    // Visibility band - controls how many items are visible
-    const VISIBLE_FRACTION = 0.33;      // ~33% of loop visible = ~9 items from 27
-    const FADE_ZONE = 0.10;             // 10% fade in/out at edges
+    // Visibility
+    const VISIBLE_FRACTION = 0.33;
+    const FADE_ZONE = 0.10;
 
-    // Geometry - denser helix
-    const SPIRAL_TURNS = 4.0;           // More turns = denser spiral
-    const RADIUS = 0.34;                // Tighter radius
-    const VERTICAL_FILL = 0.80;         // Vertical stretch
+    // Geometry
+    const SPIRAL_TURNS = 4.0;
+    const RADIUS = 0.34;
+    const VERTICAL_FILL = 0.80;
 
     // Appearance
-    const THUMB_SIZE = 125;             // Larger square thumbnails
-    const SCALE_MIN = 0.55;             // Scale at back of cylinder
-    const SCALE_MAX = 1.0;              // Scale at front
-    const OPACITY_MAX = 1.0;            // Peak opacity (fades handle edges)
-    const HOVER_SCALE = 1.22;           // Scale boost on hover
+    const THUMB_SIZE = 125;
+    const SCALE_MIN = 0.55;
+    const SCALE_MAX = 1.0;
+    const OPACITY_MAX = 1.0;
+    const HOVER_SCALE = 1.22;
 
     // Container
     const ASPECT_RATIO = '4/5';
     const MAX_WIDTH = 740;
 
+    // Focus Mode (NEW - easily tweakable)
+    const FOCUS_MAX_SIZE = '85%';           // Max size of focused media (% of container)
+    const FOCUS_TRANSITION_DURATION = 0.35; // Transition duration in seconds
+
     /*=============================================
-      SPIRAL FOUNTAIN - No Teleport Edition
-
-      Key changes to eliminate teleport:
-      1. All 27 items move continuously (per-image elements)
-      2. Visibility band: only ~42% of the loop is visible at once
-      3. Edge fade: items fade to 0 opacity before wrapping
-      4. Transform-based animation: translate3d + scale (no left/top/width/height)
-
-      The wrap from p=1→0 happens while opacity=0, so it's invisible.
+      SPIRAL FOUNTAIN with FOCUS MODE
     =============================================*/
 
     class SpiralFountain {
       constructor(container) {
         this.container = container;
-        this.lightbox = document.getElementById('lightbox');
-        this.lightboxContent = document.getElementById('lightboxContent');
-        this.isLightboxOpen = false;
+        this.focusOverlay = document.getElementById('focusOverlay');
+        this.isFocused = false;
 
         this.mediaItems = [];
         this.elements = [];
 
         this.startTime = performance.now();
-        this.animationId = null;
+        this.pausedTime = 0; // Track elapsed time when paused
 
         this.containerWidth = 0;
         this.containerHeight = 0;
@@ -254,6 +181,8 @@
         this.container.style.setProperty('--aspect-ratio', ASPECT_RATIO);
         this.container.style.setProperty('--max-width', `${MAX_WIDTH}px`);
         this.container.style.setProperty('--thumb-size', `${THUMB_SIZE}px`);
+        this.container.style.setProperty('--focus-max-size', FOCUS_MAX_SIZE);
+        this.container.style.setProperty('--focus-transition-duration', `${FOCUS_TRANSITION_DURATION}s`);
 
         this.init();
       }
@@ -262,13 +191,12 @@
         await this.loadMedia();
         this.updateContainerSize();
         this.createElements();
-        this.setupEventListeners();
+        this.setupFocusMode();
         this.startAnimation();
 
-        console.log(`=== Spiral Fountain (No Teleport) ===`);
+        console.log(`=== Spiral Fountain ===`);
         console.log(`Total items: ${this.mediaItems.length}`);
         console.log(`Visible at once: ~${Math.round(this.mediaItems.length * VISIBLE_FRACTION)}`);
-        console.log(`Cycle duration: ${CYCLE_DURATION}s`);
       }
 
       async loadMedia() {
@@ -325,189 +253,57 @@
 
           el.appendChild(mediaEl);
 
-          this.elements.push({
+          const item = {
             el: el,
             media: media,
             phaseOffset: index / total,
             isHovered: false
-          });
+          };
 
-          // Hover events
-          el.addEventListener('mouseenter', () => {
-            this.elements[index].isHovered = true;
-          });
-          el.addEventListener('mouseleave', () => {
-            this.elements[index].isHovered = false;
-          });
+          this.elements.push(item);
 
-          // Click to open lightbox
-          el.addEventListener('click', () => this.openLightbox(media));
+          el.addEventListener('mouseenter', () => { item.isHovered = true; });
+          el.addEventListener('mouseleave', () => { item.isHovered = false; });
+          el.addEventListener('click', () => this.enterFocusMode(media));
 
-          this.container.insertBefore(el, this.lightbox);
-        });
-      }
-
-      setupEventListeners() {
-        document.getElementById('lightboxClose').addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.closeLightbox();
-        });
-
-        this.lightbox.addEventListener('click', (e) => {
-          if (e.target === this.lightbox || e.target === this.lightboxContent) {
-            this.closeLightbox();
-          }
-        });
-
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && this.isLightboxOpen) {
-            this.closeLightbox();
-          }
+          this.container.insertBefore(el, this.focusOverlay);
         });
 
         window.addEventListener('resize', () => this.updateContainerSize());
       }
 
-      startAnimation() {
-        const animate = () => {
-          if (!this.isLightboxOpen) {
-            this.updatePositions();
+      setupFocusMode() {
+        // Click overlay to exit
+        this.focusOverlay.addEventListener('click', (e) => {
+          if (e.target === this.focusOverlay || e.target.classList.contains('focus-media')) {
+            this.exitFocusMode();
           }
-          this.animationId = requestAnimationFrame(animate);
-        };
-        this.animationId = requestAnimationFrame(animate);
-      }
+        });
 
-      // Smoothstep for smooth fade transitions
-      smoothstep(edge0, edge1, x) {
-        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-        return t * t * (3 - 2 * t);
-      }
-
-      updatePositions() {
-        const elapsedSeconds = (performance.now() - this.startTime) / 1000;
-
-        // Time progress wraps 0→1
-        const timeProgress = (elapsedSeconds / CYCLE_DURATION) % 1;
-
-        // Rotation angle
-        const rotationAngle = elapsedSeconds * ROTATION_SPEED * Math.PI * 2;
-
-        // Vertical bounds with padding for offscreen buffer
-        const pad = THUMB_SIZE * 1.5;
-        const verticalMargin = (1 - VERTICAL_FILL) / 2;
-        const topY = this.containerHeight * verticalMargin;
-        const bottomY = this.containerHeight * (1 - verticalMargin);
-        const verticalRange = bottomY - topY;
-
-        // Radius
-        const radiusBase = RADIUS * this.containerWidth * 0.5;
-
-        // Visibility window: defines which portion of the loop is visible
-        // Items outside this window fade to 0
-        const visStart = 0.5 - VISIBLE_FRACTION / 2;  // e.g., 0.29
-        const visEnd = 0.5 + VISIBLE_FRACTION / 2;    // e.g., 0.71
-
-        this.elements.forEach((item) => {
-          // Each item's position in the loop (0→1, wrapping)
-          let p = (timeProgress + item.phaseOffset) % 1;
-
-          // Calculate visibility based on where p falls relative to visible window
-          // We want items to be visible when p is in [visStart, visEnd]
-          // and fade out smoothly at the edges
-
-          // Remap p so that visStart→visEnd maps to 0→1 for positioning
-          // Items outside this range will be hidden
-
-          let visibilityFactor = 0;
-          let displayP = 0; // Position within visible range (0→1)
-
-          if (p >= visStart && p <= visEnd) {
-            // Item is in visible range
-            displayP = (p - visStart) / VISIBLE_FRACTION;
-
-            // Edge fade: fade in at start, fade out at end
-            const fadeInEnd = FADE_ZONE / VISIBLE_FRACTION;
-            const fadeOutStart = 1 - FADE_ZONE / VISIBLE_FRACTION;
-
-            if (displayP < fadeInEnd) {
-              // Fading in
-              visibilityFactor = this.smoothstep(0, fadeInEnd, displayP);
-            } else if (displayP > fadeOutStart) {
-              // Fading out
-              visibilityFactor = this.smoothstep(1, fadeOutStart, displayP);
-            } else {
-              // Fully visible
-              visibilityFactor = 1;
-            }
-          } else {
-            // Item is outside visible range - completely hidden
-            visibilityFactor = 0;
+        // ESC to exit
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && this.isFocused) {
+            this.exitFocusMode();
           }
-
-          // If not visible, skip expensive calculations but still update
-          if (visibilityFactor < 0.01) {
-            item.el.style.opacity = '0';
-            item.el.style.pointerEvents = 'none';
-            return;
-          }
-
-          // Vertical position (displayP: 0=top, 1=bottom within visible region)
-          const y = topY + displayP * verticalRange;
-
-          // Spiral angle based on full p (maintains helix continuity)
-          const spiralAngle = p * SPIRAL_TURNS * Math.PI * 2;
-          const angle = spiralAngle + rotationAngle;
-
-          // X position
-          const x = this.centerX + Math.cos(angle) * radiusBase;
-
-          // Depth: front vs back of cylinder
-          const depth = (Math.cos(angle) + 1) / 2;
-
-          // Scale from depth
-          const depthScale = SCALE_MIN + (SCALE_MAX - SCALE_MIN) * depth;
-
-          // Opacity: depth opacity * visibility fade
-          const depthOpacity = 0.5 + 0.5 * depth; // 0.5 at back, 1.0 at front
-          const finalOpacity = depthOpacity * visibilityFactor * OPACITY_MAX;
-
-          // Z-index from depth
-          const zIndex = Math.floor(depth * 1000);
-
-          // Hover state
-          const isHovered = item.isHovered;
-          const hoverScale = isHovered ? HOVER_SCALE : 1;
-          const finalScale = depthScale * hoverScale;
-          const finalZIndex = isHovered ? 2000 : zIndex;
-
-          // Calculate position offset (center the element)
-          const halfSize = THUMB_SIZE / 2;
-          const tx = x - halfSize;
-          const ty = y - halfSize;
-
-          // Apply transform (smooth GPU-accelerated animation)
-          item.el.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${finalScale})`;
-          item.el.style.opacity = finalOpacity;
-          item.el.style.zIndex = finalZIndex;
-          item.el.style.pointerEvents = finalOpacity > 0.3 ? 'auto' : 'none';
         });
       }
 
-      openLightbox(media) {
-        this.isLightboxOpen = true;
+      enterFocusMode(media) {
+        this.isFocused = true;
+        this.pausedTime = performance.now() - this.startTime; // Capture current elapsed time
 
-        const closeBtn = document.getElementById('lightboxClose');
-        this.lightboxContent.innerHTML = '';
-        this.lightboxContent.appendChild(closeBtn);
+        // Disable pointer events on all thumbnails
+        this.elements.forEach(item => {
+          item.el.style.pointerEvents = 'none';
+        });
 
+        // Create focused media element
         let mediaEl;
         if (media.type === 'video') {
           mediaEl = document.createElement('video');
           mediaEl.src = media.src;
           mediaEl.controls = true;
           mediaEl.autoplay = true;
-          mediaEl.muted = false;
           mediaEl.playsInline = true;
         } else {
           mediaEl = document.createElement('img');
@@ -516,21 +312,118 @@
           mediaEl.draggable = false;
         }
 
-        mediaEl.addEventListener('click', (e) => e.stopPropagation());
-        this.lightboxContent.insertBefore(mediaEl, closeBtn);
-        this.lightbox.classList.add('active');
+        mediaEl.className = 'focus-media';
+        this.focusOverlay.innerHTML = '';
+        this.focusOverlay.appendChild(mediaEl);
+        this.focusOverlay.classList.add('active');
       }
 
-      closeLightbox() {
-        this.isLightboxOpen = false;
-        this.lightbox.classList.remove('active');
+      exitFocusMode() {
+        this.isFocused = false;
+        this.focusOverlay.classList.remove('active');
 
-        const video = this.lightboxContent.querySelector('video');
+        // Resume animation from where it left off
+        this.startTime = performance.now() - this.pausedTime;
+
+        // Stop video if playing
+        const video = this.focusOverlay.querySelector('video');
         if (video) video.pause();
+
+        // Re-enable pointer events after transition completes
+        setTimeout(() => {
+          if (!this.isFocused) {
+            this.elements.forEach(item => {
+              // Restore pointer events based on opacity
+              const opacity = parseFloat(item.el.style.opacity);
+              item.el.style.pointerEvents = opacity > 0.3 ? 'auto' : 'none';
+            });
+          }
+        }, FOCUS_TRANSITION_DURATION * 1000);
+      }
+
+      startAnimation() {
+        const animate = () => {
+          if (!this.isFocused) {
+            this.updatePositions();
+          }
+          requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+      }
+
+      smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      updatePositions() {
+        const elapsedSeconds = (performance.now() - this.startTime) / 1000;
+        const timeProgress = (elapsedSeconds / CYCLE_DURATION) % 1;
+        const rotationAngle = elapsedSeconds * ROTATION_SPEED * Math.PI * 2;
+
+        const pad = THUMB_SIZE * 1.5;
+        const verticalMargin = (1 - VERTICAL_FILL) / 2;
+        const topY = this.containerHeight * verticalMargin;
+        const bottomY = this.containerHeight * (1 - verticalMargin);
+        const verticalRange = bottomY - topY;
+        const radiusBase = RADIUS * this.containerWidth * 0.5;
+
+        const visStart = 0.5 - VISIBLE_FRACTION / 2;
+        const visEnd = 0.5 + VISIBLE_FRACTION / 2;
+
+        this.elements.forEach((item) => {
+          let p = (timeProgress + item.phaseOffset) % 1;
+
+          let visibilityFactor = 0;
+          let displayP = 0;
+
+          if (p >= visStart && p <= visEnd) {
+            displayP = (p - visStart) / VISIBLE_FRACTION;
+
+            const fadeInEnd = FADE_ZONE / VISIBLE_FRACTION;
+            const fadeOutStart = 1 - FADE_ZONE / VISIBLE_FRACTION;
+
+            if (displayP < fadeInEnd) {
+              visibilityFactor = this.smoothstep(0, fadeInEnd, displayP);
+            } else if (displayP > fadeOutStart) {
+              visibilityFactor = this.smoothstep(1, fadeOutStart, displayP);
+            } else {
+              visibilityFactor = 1;
+            }
+          }
+
+          if (visibilityFactor < 0.01) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+
+          const y = topY + displayP * verticalRange;
+          const spiralAngle = p * SPIRAL_TURNS * Math.PI * 2;
+          const angle = spiralAngle + rotationAngle;
+          const x = this.centerX + Math.cos(angle) * radiusBase;
+          const depth = (Math.cos(angle) + 1) / 2;
+          const depthScale = SCALE_MIN + (SCALE_MAX - SCALE_MIN) * depth;
+          const depthOpacity = 0.5 + 0.5 * depth;
+          const finalOpacity = depthOpacity * visibilityFactor * OPACITY_MAX;
+          const zIndex = Math.floor(depth * 1000);
+
+          const hoverScale = item.isHovered ? HOVER_SCALE : 1;
+          const finalScale = depthScale * hoverScale;
+          const finalZIndex = item.isHovered ? 2000 : zIndex;
+
+          const halfSize = THUMB_SIZE / 2;
+          const tx = x - halfSize;
+          const ty = y - halfSize;
+
+          item.el.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${finalScale})`;
+          item.el.style.opacity = finalOpacity;
+          item.el.style.zIndex = finalZIndex;
+          item.el.style.pointerEvents = finalOpacity > 0.3 ? 'auto' : 'none';
+        });
       }
     }
 
-    // Initialize
     document.addEventListener('DOMContentLoaded', () => {
       new SpiralFountain(document.getElementById('mediaField'));
     });
