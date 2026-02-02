@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background: transparent !important;">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>Spiral Media Fountain</title>
   <style>
     *, *::before, *::after {
@@ -11,11 +12,20 @@
       padding: 0;
     }
 
-    html, body {
+    html {
+      background: transparent !important;
+      background-color: transparent !important;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: transparent;
+    }
+
+    body {
+      background: transparent !important;
+      background-color: transparent !important;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
       display: flex;
       align-items: center;
@@ -29,7 +39,8 @@
       aspect-ratio: var(--aspect-ratio, 4/5);
       border: 1px solid rgba(128, 128, 128, 0.25);
       border-radius: 20px;
-      background: transparent;
+      background: transparent !important;
+      background-color: transparent !important;
       overflow: hidden;
       cursor: default;
     }
